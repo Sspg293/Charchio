@@ -228,9 +228,13 @@ const WC={0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog'
 async function J(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
 async function geo(n){const j=await J('https://geocoding-api.open-meteo.com/v1/search?count=1&name='+encodeURIComponent(n));return j.results&&j.results[0]}
 function locate(){return new Promise(r=>{if(!navigator.geolocation)return r(null);navigator.geolocation.getCurrentPosition(p=>r([p.coords.latitude,p.coords.longitude]),()=>r(null),{timeout:8000})})}
-function place(t){let m=t.match(/\b(?:in|at|for|of|near)\s+([A-Za-z][A-Za-z .'\-]{1,40}?)(?=\s*(?:\?|$|,|\.|!|today|tomorrow|tonight|now|right|this|next|currently|is\b|will\b|like\b))/i);
- if(m&&!/^(the|my|me|a|an)$/i.test(m[1].trim()))return m[1].trim();
- m=t.match(/(?:weather|temperature|forecast|time)\s+([A-Za-z][A-Za-z .'\-]{1,40})$/i);return m?m[1].trim():null}
+function place(t){
+ const bad=/^(the|a|an|what|what is|what is the|whats|what's|how|how is|how's|current|currently|today|tomorrow|tonight|now|is|is it|it|tell me|show me|check|me|my|like|there|will|will it)$/i;
+ const pats=[/\b(?:in|at|for|of|near)\s+([A-Za-z][A-Za-z .'\-]{1,40}?)(?=\s*(?:\?|$|,|\.|!|today|tomorrow|tonight|now|right|this|next|currently|is\b|will\b|like\b))/i,
+  /^\/?([A-Za-z][A-Za-z .'\-]{1,40}?)\s+(?:weather|forecast|temperature)\b/i,
+  /(?:weather|temperature|forecast|time)\s+(?:in\s+|of\s+|for\s+)?([A-Za-z][A-Za-z .'\-]{1,40})$/i];
+ for(const p of pats){const m=t.match(p);if(m){const c=m[1].trim().replace(/\s+(today|tomorrow|tonight|now)$/i,'').trim();if(c&&!bad.test(c))return c}}
+ return null}
 const COINS={bitcoin:'bitcoin',btc:'bitcoin',ethereum:'ethereum',eth:'ethereum',dogecoin:'dogecoin',doge:'dogecoin',solana:'solana',sol:'solana',xrp:'ripple',bnb:'binancecoin'};
 async function tools(t){
  t=t.trim();if(!t)return null;const low=t.toLowerCase();let m;
@@ -239,14 +243,15 @@ async function tools(t){
  }
  if(/\b(weather|temperature|forecast|rain|raining|umbrella|humid|humidity)\b/.test(low)){
   const nm=place(t);let g;
-  if(!nm||/\b(here|near me|my location|my city)\b/.test(low)){const p=await locate();if(!p)return {label:'Weather',text:'Weather lookup failed because the location is unknown. Ask the user to name a city.'};g={name:'your location',latitude:p[0],longitude:p[1]}}
+  if(!nm||/\b(here|near me|my location|my city)\b/.test(low)){const p=await locate();if(!p)return {label:'Weather',text:'Weather lookup failed because the location is unknown. Ask the user to name a city.',show:'I couldn\'t get your location. Tell me a city, like: weather in Mumbai'};g={name:'your location',latitude:p[0],longitude:p[1]}}
   else g=await geo(nm);
-  if(!g)return {label:'Weather',text:'City "'+nm+'" was not found. Ask the user to check the spelling.'};
+  if(!g)return {label:'Weather',text:'City "'+nm+'" was not found. Ask the user to check the spelling.',show:'I couldn\'t find a city called "'+nm+'". Check the spelling and try again.'};
   const w=await J('https://api.open-meteo.com/v1/forecast?latitude='+g.latitude+'&longitude='+g.longitude+'&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4');
   const c=w.current,d=w.daily;
   let x='Live weather for '+g.name+(g.admin1?', '+g.admin1:'')+(g.country?', '+g.country:'')+' (Open-Meteo): now '+c.temperature_2m+'°C (feels '+c.apparent_temperature+'°C), '+(WC[c.weather_code]||'unknown')+', humidity '+c.relative_humidity_2m+'%, wind '+c.wind_speed_10m+' km/h, precipitation '+c.precipitation+' mm. Forecast: ';
   x+=d.time.map((day,i)=>day+': '+(WC[d.weather_code[i]]||'?')+', '+d.temperature_2m_min[i]+'–'+d.temperature_2m_max[i]+'°C, rain chance '+d.precipitation_probability_max[i]+'%').join('; ')+'.';
-  return {label:'Weather · '+g.name,text:x};
+  const show='**'+g.name+(g.admin1?', '+g.admin1:'')+(g.country?', '+g.country:'')+'**\n\nNow: **'+c.temperature_2m+'°C** (feels '+c.apparent_temperature+'°C), '+(WC[c.weather_code]||'')+'\n\nHumidity '+c.relative_humidity_2m+'% · Wind '+c.wind_speed_10m+' km/h\n\n'+d.time.map((day,i)=>'- '+day+': '+(WC[d.weather_code[i]]||'?')+', '+d.temperature_2m_min[i]+'–'+d.temperature_2m_max[i]+'°C, rain '+d.precipitation_probability_max[i]+'%').join('\n');
+  return {label:'Weather · '+g.name,text:x,show};
  }
  if(/\b(time|date)\b/.test(low)&&(m=place(t))&&/\b(what|current|now|time in)\b/.test(low)){
   const g=await geo(m);if(g&&g.timezone)return {label:'Time · '+g.name,text:'Current local time in '+g.name+', '+(g.country||'')+': '+new Date().toLocaleString('en-GB',{timeZone:g.timezone,dateStyle:'full',timeStyle:'short'})+' ('+g.timezone+').'};
@@ -275,11 +280,11 @@ async function gen(){
  const rowEl=$('#wrap').lastElementChild,bd=rowEl.querySelector('.bd');
  ctrl=new AbortController();
  const hist=cur.m.slice(0,-1).filter(x=>!x.e).map(x=>({role:x.r,content:x.img?'[Generated an image of: '+x.c+']':x.c}));
- let sys='You are Charchio, a helpful, friendly AI assistant. Use markdown where useful. Current date/time: '+new Date().toString()+'.'+(S.instr?' User instructions: '+S.instr:'');
+ let tl=null;let sys='You are Charchio, a helpful, friendly AI assistant. Use markdown where useful. Current date/time: '+new Date().toString()+'.'+(S.instr?' User instructions: '+S.instr:'');
  const H={'Content-Type':'application/json'};if(S.key)H.Authorization='Bearer '+S.key;
  try{
-  const lu=[...cur.m].reverse().find(x=>x.r==='user');let tl=null;
-  try{tl=await tools(lu?lu.c:'')}catch(e){}
+  const lu=[...cur.m].reverse().find(x=>x.r==='user');
+  try{tl=await tools(lu?lu.c:'')}catch(e){const mg=(e&&e.name==='AbortError')?'timed out':((e&&e.message)||'network error');tl={label:'Lookup failed',text:'A live data lookup failed ('+mg+'). Tell the user the service could not be reached and to check their connection. Do not guess the data.',show:'⚠ I couldn\'t reach the live data service ('+mg+'). Check your internet connection and try again.'}}
   if(tl){bot.tool=tl.label;sys+=' LIVE DATA fetched just now from real services; answer using it, keep it concise and never invent other numbers: '+tl.text;bd.innerHTML=paint(bot)}
   const r=await fetch(S.key?'https://gen.pollinations.ai/v1/chat/completions':'https://text.pollinations.ai/openai',{method:'POST',headers:H,signal:ctrl.signal,
    body:JSON.stringify({model:S.model||'openai',stream:true,messages:[{role:'system',content:sys}].concat(hist)})});
@@ -307,7 +312,7 @@ async function gen(){
   if(!bot.c)throw new Error('Empty reply. Try again.');
  }catch(e){
   if(e&&e.name==='AbortError'){if(!bot.c)cur.m.pop()}
-  else{if(bot.c){cur.m[cur.m.length-1]=bot}else{bot.e=1;bot.c='⚠ '+((e&&e.message)||'Network problem. Check your internet and try again.')}}
+  else{if(!bot.c&&tl&&tl.show){bot.c=tl.show;cur.m[cur.m.length-1]=bot}else if(bot.c){cur.m[cur.m.length-1]=bot}else{bot.e=1;bot.c='⚠ '+((e&&e.message)||'Network problem. Check your internet and try again.')}}
  }
  busy=false;ctrl=null;cur.u=Date.now();save();draw();renderList();setBtn();
 }
