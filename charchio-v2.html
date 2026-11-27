@@ -28,6 +28,10 @@ button{cursor:pointer}
 .item:hover,.item.on{background:var(--user);color:var(--text)}
 .item .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .item .b{display:none}
+.imgbox{width:min(100%,420px);aspect-ratio:1;border-radius:16px;overflow:hidden;background:linear-gradient(110deg,var(--panel) 30%,var(--user) 50%,var(--panel) 70%);background-size:200% 100%;animation:sh 1.4s linear infinite}
+.imgbox img{width:100%;height:100%;object-fit:cover;display:block}
+.cap{color:var(--muted);font-size:13px;margin-top:6px}
+@keyframes sh{to{background-position:-200% 0}}
 .item:hover .b,.item.on .b{display:inline}
 #main{flex:1;display:flex;flex-direction:column;min-width:0;height:100%;position:relative}
 #top{display:flex;align-items:center;gap:8px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}
@@ -83,6 +87,7 @@ dialog input,dialog select,dialog textarea{width:100%;background:var(--bg);borde
  #side{position:fixed;inset:0 auto 0 0;transform:translateX(-102%);box-shadow:var(--sh);padding-top:max(14px,env(safe-area-inset-top))}
  #side.open{transform:none}
  #menu{display:inline-block}
+ .item .b{display:inline}
  .chips{grid-template-columns:1fr}
  .hero{margin-top:5vh}
 }
@@ -91,7 +96,7 @@ dialog input,dialog select,dialog textarea{width:100%;background:var(--bg);borde
 </head>
 <body>
 <aside id="side">
- <div class="brand"><div class="logo">C</div>Charchio</div>
+ <div class="brand" id="brand" style="cursor:pointer"><div class="logo">C</div>Charchio</div>
  <button class="pbtn" id="new">＋ New chat</button>
  <input id="q" placeholder="Search chats" aria-label="Search chats">
  <div id="list"></div>
@@ -100,6 +105,7 @@ dialog input,dialog select,dialog textarea{width:100%;background:var(--bg);borde
 <section id="main">
  <div id="top">
   <button class="ico" id="menu" aria-label="Chats">☰</button>
+  <button class="ico" id="home" aria-label="Home">⌂</button>
   <div class="ttl" id="ttl">Charchio</div>
   <button class="ico" id="theme" aria-label="Theme">◐</button>
   <button class="ico" id="exp" aria-label="Export chat">⤓</button>
@@ -107,7 +113,8 @@ dialog input,dialog select,dialog textarea{width:100%;background:var(--bg);borde
  <div id="msgs"><div class="wrap" id="wrap"></div></div>
  <div id="form">
   <div id="row">
-   <textarea id="in" rows="1" placeholder="Message Charchio"></textarea>
+   <textarea id="in" rows="1" placeholder="Message Charchio, or tap 🖼 to draw"></textarea>
+   <button class="ico" id="img" aria-label="Generate image">🖼</button>
    <button class="ico" id="mic" aria-label="Voice input">🎤</button>
    <button class="pbtn" id="send" aria-label="Send">➤</button>
   </div>
@@ -173,7 +180,7 @@ function renderList(){
   d.innerHTML='<span class="t"></span><button class="ico b rn" aria-label="Rename">✎</button><button class="ico b dl" aria-label="Delete">🗑</button>';
   d.querySelector('.t').textContent=c.t;
   d.onclick=()=>{openChat(c);$('#side').classList.remove('open')};
-  d.querySelector('.rn').onclick=e=>{e.stopPropagation();const n=prompt('Rename chat',c.t);if(n&&n.trim()){c.t=n.trim();save();renderList();$('#ttl').textContent=cur===c?c.t:$('#ttl').textContent}};
+  d.querySelector('.rn').onclick=e=>{e.stopPropagation();renameChat(c)};
   d.querySelector('.dl').onclick=e=>{e.stopPropagation();if(!confirm('Delete this chat?'))return;chats=chats.filter(x=>x!==c);save();cur===c?newChat():renderList()};
   l.appendChild(d);
  });
@@ -183,6 +190,13 @@ function row(m,i,last){
  const d=document.createElement('div');
  if(m.r==='user'){d.className='row user';d.innerHTML='<div class="bd"></div>';d.firstChild.textContent=m.c;return d}
  d.className='row bot'+(m.e?' err':'');
+ if(m.img){
+  d.innerHTML='<div class="av">C</div><div style="flex:1;min-width:0"><div class="bd"><div class="imgbox"><img alt=""></div><div class="cap"></div></div><div class="acts"><button class="ico" data-a="dl" aria-label="Download">⤓</button><button class="ico" data-a="redo" aria-label="Another version">↻</button></div></div>';
+  const im=d.querySelector('img');im.alt=m.c;d.querySelector('.cap').textContent=m.c;
+  im.onload=()=>{im.parentNode.style.animation='none'};
+  im.onerror=()=>{im.parentNode.style.animation='none';im.parentNode.style.aspectRatio='auto';im.parentNode.textContent='⚠ Image failed. Add a free Pollinations key in Settings, or try again.'};
+  im.src=m.img;return d;
+ }
  d.innerHTML='<div class="av">C</div><div style="flex:1;min-width:0"><div class="bd"></div><div class="acts"></div></div>';
  const bd=d.querySelector('.bd');
  bd.innerHTML=m.c?md(m.c):'<div class="dots"><span></span><span></span><span></span></div>';
@@ -204,6 +218,8 @@ function draw(){
  cur.m.forEach((m,i)=>w.appendChild(row(m,i,i===cur.m.length-1)));
  toBottom();
 }
+function renameChat(c){const n=prompt('Rename chat',c.t);if(n&&n.trim()){c.t=n.trim();save();renderList();if(cur===c)$('#ttl').textContent=c.t}}
+function goHome(){$('#side').classList.remove('open');const e=chats.find(c=>!c.m.length);e?openChat(e):newChat();$('#in').focus()}
 function newChat(){const c={id:uid(),t:'New chat',m:[],u:Date.now()};chats.push(c);save();openChat(c)}
 
 async function gen(){
@@ -211,7 +227,7 @@ async function gen(){
  const bot={r:'assistant',c:''};cur.m.push(bot);draw();
  const rowEl=$('#wrap').lastElementChild,bd=rowEl.querySelector('.bd');
  ctrl=new AbortController();
- const hist=cur.m.slice(0,-1).filter(x=>!x.e).map(x=>({role:x.r,content:x.c}));
+ const hist=cur.m.slice(0,-1).filter(x=>!x.e).map(x=>({role:x.r,content:x.img?'[Generated an image of: '+x.c+']':x.c}));
  const sys='You are Charchio, a helpful, friendly AI assistant. Use markdown where useful.'+(S.instr?' User instructions: '+S.instr:'');
  const H={'Content-Type':'application/json'};if(S.key)H.Authorization='Bearer '+S.key;
  try{
@@ -245,12 +261,19 @@ async function gen(){
  }
  busy=false;ctrl=null;cur.u=Date.now();save();draw();renderList();setBtn();
 }
+function imgUrl(p){const sd=Math.floor(Math.random()*1e6),q='width=1024&height=1024&nologo=true&seed='+sd+'&model=flux';
+ return S.key?'https://gen.pollinations.ai/image/'+encodeURIComponent(p)+'?'+q+'&key='+encodeURIComponent(S.key):'https://image.pollinations.ai/prompt/'+encodeURIComponent(p)+'?'+q}
+function genImage(p){
+ cur.m.push({r:'assistant',c:p,img:imgUrl(p)});cur.u=Date.now();save();draw();renderList();
+}
 function setBtn(){const b=$('#send');b.textContent=busy?'■':'➤';b.setAttribute('aria-label',busy?'Stop':'Send')}
 function send(){
  if(busy){ctrl&&ctrl.abort();return}
  const t=$('#in').value.trim();if(!t)return;
  $('#in').value='';$('#in').style.height='auto';
+ const im=t.match(/^\/(image|draw|img)\s+(.+)/i);
  cur.m.push({r:'user',c:t});
+ if(im){if(cur.t==='New chat'){cur.t=im[2].slice(0,42);$('#ttl').textContent=cur.t}genImage(im[2]);return}
  if(cur.t==='New chat'){cur.t=t.slice(0,42);$('#ttl').textContent=cur.t}
  gen();
 }
@@ -259,13 +282,18 @@ $('#wrap').addEventListener('click',e=>{
  const cp=e.target.closest('.cp');if(cp){copy(cp.closest('.cb').querySelector('code').textContent);return}
  const b=e.target.closest('[data-a]');if(!b||busy)return;
  const last=cur.m[cur.m.length-1];
- if(b.dataset.a==='copy')copy(last.c);
+ if(b.dataset.a==='dl'){fetch(last.img).then(r=>r.blob()).then(bl=>{const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='charchio-image.jpg';a.click()}).catch(()=>window.open(last.img,'_blank'))}
+ else if(b.dataset.a==='redo'){cur.m.pop();genImage(last.c)}
+ else if(b.dataset.a==='copy')copy(last.c);
  else if(b.dataset.a==='speak'){if(speechSynthesis.speaking){speechSynthesis.cancel();return}speechSynthesis.speak(new SpeechSynthesisUtterance(last.c.replace(/```[\s\S]*?```/g,' code ').replace(/[*#`]/g,'')))}
  else if(b.dataset.a==='regen'){cur.m.pop();gen()}
 });
 $('#send').onclick=send;
-$('#new').onclick=()=>{newChat();$('#side').classList.remove('open')};
-$('#menu').onclick=()=>$('#side').classList.toggle('open');
+$('#new').onclick=goHome;
+$('#menu').onclick=e=>{e.stopPropagation();$('#side').classList.toggle('open')};
+$('#home').onclick=goHome;$('#brand').onclick=goHome;
+$('#ttl').onclick=()=>{if(cur.m.length)renameChat(cur)};
+$('#img').onclick=()=>{const t=$('#in').value.trim();if(!t)return toast('Type what to draw, then tap 🖼');$('#in').value='/image '+t;send()};
 $('#main').addEventListener('click',()=>$('#side').classList.remove('open'));
 $('#q').oninput=renderList;
 $('#in').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,170)+'px'});
@@ -273,7 +301,7 @@ $('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&innerWi
 $('#theme').onclick=()=>{S.theme=S.theme==='dark'?'light':'dark';theme();save()};
 $('#exp').onclick=()=>{
  if(!cur.m.length)return toast('Nothing to export');
- const t=cur.m.filter(x=>!x.e).map(x=>(x.r==='user'?'You':'Charchio')+':\n'+x.c).join('\n\n');
+ const t=cur.m.filter(x=>!x.e).map(x=>(x.r==='user'?'You':'Charchio')+':\n'+(x.img?'[Image: '+x.c+']':x.c)).join('\n\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download=(cur.t||'chat')+'.txt';a.click();
 };
 $('#mic').onclick=()=>{
