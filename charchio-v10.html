@@ -285,9 +285,9 @@ dialog{border-radius:24px}
  <textarea id="sInstr" rows="3" placeholder="e.g. Keep answers short. Reply in Hinglish."></textarea>
  <label>Web search (lets Charchio use the internet)</label>
  <select id="sWeb"><option value="auto">Auto: search when needed</option><option value="on">Always search</option><option value="off">Off</option></select>
- <label>Video model (needs a key with credits)</label>
- <input id="sVm" list="vms" placeholder="seedance">
- <datalist id="vms"><option value="seedance"><option value="veo"><option value="ltx-2"></datalist>
+ <label>Video model (leave empty = automatic)</label>
+ <input id="sVm" list="vms" placeholder="automatic">
+ <datalist id="vms"></datalist>
  <label>Color theme</label>
  <div class="sw" id="sw"></div>
  <label>Light / dark</label>
@@ -298,8 +298,8 @@ dialog{border-radius:24px}
 
 <script>
 const $=s=>document.querySelector(s);
-let S={key:'',model:'openai',instr:'',theme:'auto',accent:'aurora',web:'auto',vmodel:'seedance'},chats=[],cur=null,busy=false,ctrl=null;
-try{Object.assign(S,JSON.parse(localStorage.getItem('ch.s')||'{}'));if(S.av!==3){S.av=3;S.accent='aurora'}chats=JSON.parse(localStorage.getItem('ch.c')||'[]')}catch(e){}
+let S={key:'',model:'openai',instr:'',theme:'auto',accent:'aurora',web:'auto',vmodel:''},chats=[],cur=null,busy=false,ctrl=null;
+try{Object.assign(S,JSON.parse(localStorage.getItem('ch.s')||'{}'));if((S.av||0)<3){S.accent='aurora'}if((S.av||0)<4&&S.vmodel==='seedance')S.vmodel='';S.av=4;chats=JSON.parse(localStorage.getItem('ch.c')||'[]')}catch(e){}
 const save=()=>{try{localStorage.setItem('ch.s',JSON.stringify(S))}catch(e){}
  for(let t=0;t<3;t++){try{localStorage.setItem('ch.c',JSON.stringify(chats));return}catch(e){
   const all=[];chats.forEach(c=>c.m.forEach(m=>{if(m.img&&m.img.startsWith('data:'))all.push(m)}));
@@ -640,27 +640,56 @@ async function editImage(instr,src,seed,dataUrl,prev){
  clearTimeout(to);busy=false;ctrl=null;cur.u=Date.now();save();draw();renderList();setBtn();
 }
 const errTxt=t=>{try{const j=JSON.parse(t),e=j.error;return String((e&&(e.message||e))||j.message||t).slice(0,160)}catch(x){return String(t).slice(0,160)}};
+let vmods=null;
+async function videoModels(){
+ if(vmods&&vmods.length)return vmods;
+ for(const u of ['https://gen.pollinations.ai/image/models','https://gen.pollinations.ai/v1/models']){
+  try{
+   const r=await fetch(u+(S.key?'?key='+encodeURIComponent(S.key):''));if(!r.ok)continue;
+   const j=await r.json(),arr=Array.isArray(j)?j:(j.data||j.models||[]),out=[];
+   arr.forEach(x=>{const n=typeof x==='string'?x:(x&&(x.name||x.id));if(!n)return;const md=(x&&x.output_modalities)||[];if(md.includes('video')||(!md.length&&/^(veo|seedance|wan|ltx|grok-video)/i.test(n)))out.push(n)});
+   if(out.length){vmods=out;return out}
+  }catch(e){}
+ }
+ return [];
+}
+function vidCandidates(list){
+ const pref=['ltx-2','seedance','veo','wan','grok-video','seedance-pro'];
+ const base=list.length?list:['ltx-2','veo','wan','grok-video','seedance-pro','seedance'];
+ const first=S.vmodel&&S.vmodel!=='auto'?[S.vmodel]:[];
+ return [...new Set([...first,...pref.filter(x=>base.includes(x)),...base])].slice(0,6);
+}
 async function genVideo(p,ff,note){
  const m={r:'assistant',c:p,vid:1,id:uid(),pending:1,ff:ff||null};
  if(ff)m.tool='Animating the image above';else if(note)m.tool=note;
  cur.m.push(m);draw();renderList();busy=true;setBtn();
- const c=new AbortController();ctrl=c;const to=setTimeout(()=>c.abort(),240000);
+ const c=new AbortController();ctrl=c;const to=setTimeout(()=>c.abort(),270000);
  try{
   if(!S.key)throw new Error('Video generation needs a free Pollinations key. Add it in Settings.');
-  const base='https://gen.pollinations.ai/image/'+encodeURIComponent(p)+'?model='+encodeURIComponent(S.vmodel||'seedance')+'&key='+encodeURIComponent(S.key)+(ff?'&image='+encodeURIComponent(ff):'');
-  let r=null,detail='';
-  for(const u of [base+'&duration=5&aspectRatio='+encodeURIComponent('16:9'),base]){
-   r=await fetch(u,{signal:c.signal});
-   if(r.ok)break;
-   try{detail=errTxt(await r.text())}catch(e){}
-   if(r.status!==400&&r.status!==422)break;
+  const cands=vidCandidates(await videoModels());
+  let r=null,detail='',used='',tried=[];
+  for(const mo of cands){
+   tried.push(mo);
+   const base='https://gen.pollinations.ai/image/'+encodeURIComponent(p)+'?model='+encodeURIComponent(mo)+'&key='+encodeURIComponent(S.key)+(ff?'&image='+encodeURIComponent(ff):'');
+   let badModel=false;
+   for(const u of [base+'&duration='+(/veo/.test(mo)?6:5)+'&aspectRatio='+encodeURIComponent('16:9'),base]){
+    r=await fetch(u,{signal:c.signal});
+    if(r.ok)break;
+    try{detail=errTxt(await r.text())}catch(e){}
+    if(/invalid model|alias|not found|unknown model/i.test(detail)){badModel=true;break}
+    if(r.status!==400&&r.status!==422)break;
+   }
+   if(r.ok){used=mo;break}
+   if(badModel)continue;
+   break;
   }
   if(!r.ok){
    if(r.status===401||r.status===402||r.status===403)throw new Error('Video generation needs a key with video access and enough credits. Check your Pollinations account.'+(detail?' ('+detail+')':''));
-   throw new Error('Video server error '+r.status+(detail?': '+detail:'. Try again later.'));
+   throw new Error('Video server error '+r.status+(detail?': '+detail:'. Try again later.')+' (tried: '+tried.join(', ')+')');
   }
   const bl=await r.blob();if(!/video/.test(bl.type)&&bl.size<20000)throw new Error('The video service returned an unexpected response.');
   vidCache[m.id]=URL.createObjectURL(bl.type?bl:new Blob([bl],{type:'video/mp4'}));
+  m.tool=(m.tool?m.tool+' · ':'')+'Model: '+used;
  }catch(e){m.err=(e&&e.name==='AbortError')?'Video timed out or was stopped.':((e&&e.message)||'Network problem.')}
  clearTimeout(to);delete m.pending;busy=false;ctrl=null;cur.u=Date.now();save();if(cur.m.includes(m))draw();setBtn();
 }
@@ -789,9 +818,9 @@ $('#mic').onclick=()=>{
  const r=new R();r.lang=navigator.language||'en-US';r.onresult=e=>{$('#in').value+=($('#in').value?' ':'')+e.results[0][0].transcript;$('#in').dispatchEvent(new Event('input'))};
  r.onerror=()=>toast('Mic unavailable');r.start();toast('Listening…');
 };
-$('#set').onclick=()=>{$('#sKey').value=S.key;$('#sModel').value=S.model;$('#sInstr').value=S.instr;$('#sTheme').value=S.theme;$('#sVm').value=S.vmodel;$('#sWeb').value=S.web;$('#dlg').showModal();$('#side').classList.remove('open')};
+$('#set').onclick=()=>{$('#sKey').value=S.key;$('#sModel').value=S.model;$('#sInstr').value=S.instr;$('#sTheme').value=S.theme;$('#sVm').value=S.vmodel;videoModels().then(l=>{$('#vms').innerHTML=l.map(n=>'<option value="'+esc(n)+'">').join('')});$('#sWeb').value=S.web;$('#dlg').showModal();$('#side').classList.remove('open')};
 $('#sClose').onclick=()=>$('#dlg').close();
-$('#sSave').onclick=()=>{S.key=$('#sKey').value.trim();S.model=$('#sModel').value.trim()||'openai';S.instr=$('#sInstr').value.trim();S.theme=$('#sTheme').value;S.vmodel=$('#sVm').value.trim()||'seedance';S.web=$('#sWeb').value;webBtn();save();theme();$('#dlg').close();toast('Saved')};
+$('#sSave').onclick=()=>{S.key=$('#sKey').value.trim();S.model=$('#sModel').value.trim()||'openai';S.instr=$('#sInstr').value.trim();S.theme=$('#sTheme').value;S.vmodel=$('#sVm').value.trim();S.web=$('#sWeb').value;webBtn();save();theme();$('#dlg').close();toast('Saved')};
 $('#sClear').onclick=()=>{if(confirm('Delete ALL chats?')){chats=[];save();$('#dlg').close();newChat()}};
 
 ['aurora','ocean','emerald','sunset','rose','gold','violet'].forEach(k=>{const b=document.createElement('button');b.dataset.k=k;b.style.background=ACC[k];b.setAttribute('aria-label',k);b.onclick=()=>{S.accent=k;save();accent()};$('#sw').appendChild(b)});
