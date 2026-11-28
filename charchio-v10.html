@@ -293,7 +293,10 @@ dialog{border-radius:24px}
  <label>Light / dark</label>
  <select id="sTheme"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
  <div class="dr"><button class="pbtn" id="sSave">Save</button><button class="sec" id="sClose">Close</button></div>
+ <div class="dr"><button class="sec" id="sTest">Check video models</button></div>
+ <div class="ednote" id="sOut" style="text-align:left"></div>
  <div class="dr"><button class="sec" id="sClear">Delete all chats</button></div>
+ <div class="ednote" style="text-align:center">Build 2026-11-29 · auto video model</div>
 </dialog>
 
 <script>
@@ -819,6 +822,7 @@ $('#mic').onclick=()=>{
  r.onerror=()=>toast('Mic unavailable');r.start();toast('Listening…');
 };
 $('#set').onclick=()=>{$('#sKey').value=S.key;$('#sModel').value=S.model;$('#sInstr').value=S.instr;$('#sTheme').value=S.theme;$('#sVm').value=S.vmodel;videoModels().then(l=>{$('#vms').innerHTML=l.map(n=>'<option value="'+esc(n)+'">').join('')});$('#sWeb').value=S.web;$('#dlg').showModal();$('#side').classList.remove('open')};
+$('#sTest').onclick=async()=>{const o=$('#sOut');o.textContent='Checking…';vmods=null;try{const l=await videoModels();o.textContent=l.length?'Video models available: '+l.join(', '):(S.key?'Could not load the model list. Check your key and internet connection.':'Add your Pollinations key first, then check again.');$('#vms').innerHTML=l.map(n=>'<option value="'+esc(n)+'">').join('')}catch(e){o.textContent='Could not load the model list.'}};
 $('#sClose').onclick=()=>$('#dlg').close();
 $('#sSave').onclick=()=>{S.key=$('#sKey').value.trim();S.model=$('#sModel').value.trim()||'openai';S.instr=$('#sInstr').value.trim();S.theme=$('#sTheme').value;S.vmodel=$('#sVm').value.trim();S.web=$('#sWeb').value;webBtn();save();theme();$('#dlg').close();toast('Saved')};
 $('#sClear').onclick=()=>{if(confirm('Delete ALL chats?')){chats=[];save();$('#dlg').close();newChat()}};
