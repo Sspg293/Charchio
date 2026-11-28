@@ -296,7 +296,7 @@ dialog{border-radius:24px}
  <div class="dr"><button class="sec" id="sTest">Check video models</button></div>
  <div class="ednote" id="sOut" style="text-align:left"></div>
  <div class="dr"><button class="sec" id="sClear">Delete all chats</button></div>
- <div class="ednote" style="text-align:center">Build 2026-11-29 · auto video model</div>
+ <div class="ednote" style="text-align:center">Build 2026-11-29 · video model routing fixed</div>
 </dialog>
 
 <script>
@@ -653,20 +653,40 @@ const errTxt=t=>{try{const j=JSON.parse(t),e=j.error;return String((e&&(e.messag
 let vmods=null,emods=null;
 function modelArr(j){return Array.isArray(j)?j:(j&&(j.data||j.models))||(j&&typeof j==='object'?Object.values(j):[])}
 const mId=x=>typeof x==='string'?x:(x&&(x.id||x.name||x.model));
+function isVideoModel(x){
+ if(typeof x==='string')return true; // /video/models is already a video-only catalog
+ if(!x||typeof x!=='object')return false;
+ const caps=x.video_capabilities||{};
+ const out=x.output_modalities||x.modalities||[];
+ return (Array.isArray(out)&&out.some(v=>String(v).toLowerCase()==='video')) ||
+        (caps&&typeof caps==='object'&&Object.keys(caps).length>0) ||
+        String(x.type||x.category||'').toLowerCase()==='video';
+}
+const SAFE_VIDEO_MODELS=[
+ 'google/veo-3.1-fast','google/gemini-omni-1.1-flash','google/gemini-omni-1.2-flash',
+ 'bytedance/seedance-2.0-fast','bytedance/seedance-2.0','bytedance/seedance-2.0-mini',
+ 'bytedance/seedance-1-pro-fast','alibaba/wan-2.6','alibaba/wan-2.2-fast',
+ 'alibaba/wan-2.7','alibaba/wan-3.0','x-ai/grok-imagine-video',
+ 'x-ai/grok-imagine-video-1.5','x-ai/grok-imagine-video-1.5-lite'
+];
 async function videoModels(){
  if(vmods&&vmods.length)return vmods;
  const headers=S.key?{Authorization:'Bearer '+S.key}:{};
- for(const u of ['https://gen.pollinations.ai/video/models','https://gen.pollinations.ai/v1/models']){
+ // IMPORTANT: never use /v1/models here. It is the all-purpose catalog and
+ // includes text-only models that the video endpoint will reject with HTTP 400.
+ for(const u of ['https://gen.pollinations.ai/video/models','https://gen.pollinations.ai/image/models']){
   try{
    const r=await fetch(u,{headers});if(!r.ok)continue;
    const raw=await r.json();
-   let arr=modelArr(raw);
-   // The video catalog is authoritative; retain canonical publisher/model IDs.
-   const out=arr.map(x=>mId(x)).filter(n=>typeof n==='string'&&n.length>1);
+   const arr=modelArr(raw);
+   const out=arr.filter(isVideoModel).map(mId).filter(n=>typeof n==='string'&&n.includes('/'));
    if(out.length){vmods=[...new Set(out)];return vmods}
   }catch(e){}
  }
- return [];
+ // Safe video-only fallback for temporary catalog outages. Never populate this
+ // list from the general text model catalog.
+ vmods=SAFE_VIDEO_MODELS.slice();
+ return vmods;
 }
 async function editModels(){
  if(emods)return emods;
@@ -677,10 +697,10 @@ async function editModels(){
  return [];
 }
 function vidCandidates(list){
- // Prefer the live catalog and a user-selected model. Never append obsolete aliases
- // when discovery succeeds, as those can produce misleading HTTP 400 errors.
- const fallback=['google/veo-3.1-fast','bytedance/seedance-2.0-fast','alibaba/wan-2.6','x-ai/grok-imagine-video'];
- return [...new Set([...(S.vmodel?[S.vmodel]:[]),...(list.length?list:fallback)])].slice(0,8);
+ // A manually saved model is only accepted when it belongs to the video catalog.
+ const valid=Array.isArray(list)?list:[];
+ const selected=S.vmodel&&valid.includes(S.vmodel)?[S.vmodel]:[];
+ return [...new Set([...selected,...valid])].slice(0,8);
 }
 async function genVideo(p,ff,note){
  const m={r:'assistant',c:p,vid:1,id:uid(),pending:1,ff:ff||null};
@@ -692,22 +712,16 @@ async function genVideo(p,ff,note){
   const headers={Authorization:'Bearer '+S.key};
   const cands=vidCandidates(await videoModels());
   let okRes=null,used='';const errs=[];
+  if(!cands.length)throw new Error('No video models were found. Check your Pollinations connection and video-model access.');
   for(const mo of cands){
-   const common='https://gen.pollinations.ai/video/'+encodeURIComponent(p)+'?model='+encodeURIComponent(mo)+'&key='+encodeURIComponent(S.key)+(ff?'&image[0]='+encodeURIComponent(ff):'');
-   // Start with model defaults. Fixed duration/aspect-ratio combinations cause 400s
-   // for models whose allowed durations or aspect ratios differ.
-   const urls=[common,common+'&duration=4',common+'&duration=5'];
-   for(const u of urls){
-    let r;
-    try{r=await fetch(u,{headers,signal:c.signal})}catch(e){if(e.name==='AbortError')throw e;errs.push(mo+' → network error');break}
-    if(r.ok){okRes=r;used=mo;break}
-    let d='';try{d=errTxt(await r.text())}catch(e){}
-    errs.push(mo+' → '+r.status+(d?' '+d:''));
-    if(r.status===401||r.status===402||r.status===403)break;
-    if(r.status!==400&&r.status!==422)break;
-   }
-   if(okRes)break;
-   if(errs.some(e=>e.startsWith(mo+' → 401')||e.startsWith(mo+' → 402')||e.startsWith(mo+' → 403')))break;
+   const u='https://gen.pollinations.ai/video/'+encodeURIComponent(p)+'?model='+encodeURIComponent(mo)+'&key='+encodeURIComponent(S.key)+(ff?'&image[0]='+encodeURIComponent(ff):'');
+   // Omit duration so the selected video provider can use its supported default.
+   let r;
+   try{r=await fetch(u,{headers,signal:c.signal})}catch(e){if(e.name==='AbortError')throw e;errs.push(mo+' → network error');continue}
+   if(r.ok){okRes=r;used=mo;break}
+   let d='';try{d=errTxt(await r.text())}catch(e){}
+   errs.push(mo+' → '+r.status+(d?' '+d:''));
+   if(r.status===401||r.status===402||r.status===403)break;
   }
   if(!okRes){
    const last=errs.slice(-4).join(' | ');
