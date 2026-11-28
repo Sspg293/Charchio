@@ -270,7 +270,7 @@ dialog{border-radius:24px}
    </div>
   </div>
   <input type="file" id="file" accept="image/*" hidden>
-  <div id="foot">Charchio can make mistakes. Check important info.</div>
+  <div id="foot">Charchio · v15 video routing · Charchio can make mistakes. Check important info.</div>
  </div>
 </section>
 <div id="toast"></div>
@@ -296,13 +296,13 @@ dialog{border-radius:24px}
  <div class="dr"><button class="sec" id="sTest">Check video models</button></div>
  <div class="ednote" id="sOut" style="text-align:left"></div>
  <div class="dr"><button class="sec" id="sClear">Delete all chats</button></div>
- <div class="ednote" style="text-align:center">Build 2026-11-29 · v14 strict video-only routing</div>
+ <div class="ednote" style="text-align:center">Build 2026-11-29 · v15 video route verification</div>
 </dialog>
 
 <script>
 const $=s=>document.querySelector(s);
 let S={key:'',model:'openai',instr:'',theme:'auto',accent:'aurora',web:'auto',vmodel:''},chats=[],cur=null,busy=false,ctrl=null;
-try{Object.assign(S,JSON.parse(localStorage.getItem('ch.s')||'{}'));if((S.av||0)<3){S.accent='aurora'}if((S.av||0)<5)S.vmodel='';S.av=5;chats=JSON.parse(localStorage.getItem('ch.c')||'[]')}catch(e){}
+try{Object.assign(S,JSON.parse(localStorage.getItem('ch.s')||'{}'));if((S.av||0)<3){S.accent='aurora'}if((S.av||0)<6)S.vmodel='';S.av=6;chats=JSON.parse(localStorage.getItem('ch.c')||'[]')}catch(e){}
 const save=()=>{try{localStorage.setItem('ch.s',JSON.stringify(S))}catch(e){}
  for(let t=0;t<3;t++){try{localStorage.setItem('ch.c',JSON.stringify(chats));return}catch(e){
   const all=[];chats.forEach(c=>c.m.forEach(m=>{if(m.img&&m.img.startsWith('data:'))all.push(m)}));
@@ -672,7 +672,7 @@ const SAFE_VIDEO_MODELS=[
  'alibaba/wan-2.6','alibaba/wan-2.2-fast','alibaba/wan-2.7','alibaba/wan-3.0',
  'alibaba/happyhorse-1.1','x-ai/grok-imagine-video','x-ai/grok-imagine-video-1.5',
  'x-ai/grok-imagine-video-1.5-lite','kwaivgi/kling-v3.0-std','kwaivgi/kling-v3.0-pro',
- 'lightricks/ltx-2.5-pro','black-forest-labs/flux-3-max',
+ 'lightricks/ltx-2.5-pro',
  'heygen/heygen-avatar-6','heygen/heygen-avatar-6-turbo','heygen/heygen-video-1',
  'minimax/minimax-h3','minimax/minimax-h3-max','minimax/minimax-h3-max-turbo',
  'prunaai/p-video','kandinskylab/kandinsky-6.0-lite','mirelo/sfx-2.0'
@@ -707,17 +707,20 @@ async function genVideo(p,ff,note){
  try{
   if(!S.key)throw new Error('Video generation needs a Pollinations key. Add one in Settings.');
   const headers={Authorization:'Bearer '+S.key};
-  const cands=vidCandidates(await videoModels());
+  const cands=vidCandidates(await videoModels()).filter(mo=>SAFE_VIDEO_MODELS.includes(mo));
   let okRes=null,used='';const errs=[];
+  if(!cands.length)throw new Error('No approved video model is selected. Open Settings, clear Video model, save, and reload this v15 file.');
   if(!cands.length)throw new Error('No video models were found. Check your Pollinations connection and video-model access.');
   for(const mo of cands){
+   if(!SAFE_VIDEO_MODELS.includes(mo))throw new Error('Blocked non-video model: '+mo);
    const u='https://gen.pollinations.ai/video/'+encodeURIComponent(p)+'?model='+encodeURIComponent(mo)+(ff?'&image[0]='+encodeURIComponent(ff):'');
    // Omit duration so the selected video provider can use its supported default.
    let r;
    try{r=await fetch(u,{headers,signal:c.signal})}catch(e){if(e.name==='AbortError')throw e;errs.push(mo+' → network error');continue}
    if(r.ok){okRes=r;used=mo;break}
    let d='';try{d=errTxt(await r.text())}catch(e){}
-   errs.push('GET /video · '+mo+' → '+r.status+(d?' '+d:''));
+   errs.push('v15 GET /video · '+mo+' → '+r.status+(d?' '+d:''));
+   if(r.status===400&&/text model|cannot be used on the image endpoint/i.test(d)){throw new Error('Pollinations returned a text-model routing error for the video request. This v15 page only sends approved video model IDs. The browser may still be serving an older cached HTML file or a different deployment. Actual request model: '+mo+'. Server: '+d);}
    if(r.status===401||r.status===402||r.status===403)break;
   }
   if(!okRes){
@@ -869,7 +872,7 @@ $('#mic').onclick=()=>{
 $('#set').onclick=()=>{$('#sKey').value=S.key;$('#sModel').value=S.model;$('#sInstr').value=S.instr;$('#sTheme').value=S.theme;$('#sVm').value=S.vmodel;videoModels().then(l=>{$('#vms').innerHTML=l.map(n=>'<option value="'+esc(n)+'">').join('')});$('#sWeb').value=S.web;$('#dlg').showModal();$('#side').classList.remove('open')};
 $('#sTest').onclick=async()=>{const o=$('#sOut');o.textContent='Checking…';vmods=null;try{const l=await videoModels();o.textContent=l.length?'Video models available: '+l.join(', '):(S.key?'Could not load the model list. Check your key and internet connection.':'Add your Pollinations key first, then check again.');$('#vms').innerHTML=l.map(n=>'<option value="'+esc(n)+'">').join('')}catch(e){o.textContent='Could not load the model list.'}};
 $('#sClose').onclick=()=>$('#dlg').close();
-$('#sSave').onclick=()=>{S.key=$('#sKey').value.trim();vmods=null;S.model=$('#sModel').value.trim()||'openai';S.instr=$('#sInstr').value.trim();S.theme=$('#sTheme').value;S.vmodel=$('#sVm').value.trim();S.web=$('#sWeb').value;webBtn();save();theme();$('#dlg').close();toast('Saved')};
+$('#sSave').onclick=()=>{S.key=$('#sKey').value.trim();vmods=null;S.model=$('#sModel').value.trim()||'openai';S.instr=$('#sInstr').value.trim();S.theme=$('#sTheme').value;S.vmodel=$('#sVm').value.trim();if(S.vmodel&&!SAFE_VIDEO_MODELS.includes(S.vmodel)){S.vmodel='';$('#sVm').value='';toast('Unsupported video model cleared.');}S.web=$('#sWeb').value;webBtn();save();theme();$('#dlg').close();toast('Saved')};
 $('#sClear').onclick=()=>{if(confirm('Delete ALL chats?')){chats=[];save();$('#dlg').close();newChat()}};
 
 ['aurora','ocean','emerald','sunset','rose','gold','violet'].forEach(k=>{const b=document.createElement('button');b.dataset.k=k;b.style.background=ACC[k];b.setAttribute('aria-label',k);b.onclick=()=>{S.accent=k;save();accent()};$('#sw').appendChild(b)});
