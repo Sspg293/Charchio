@@ -248,7 +248,7 @@ dialog{border-radius:24px}
   <div class="tb" id="tb" role="button" aria-label="Charchio home"><div class="logo">C</div><b>Charchio</b></div>
   <div class="ttl" id="ttl"></div>
   <button class="ico" id="theme" aria-label="Theme"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
-  <button class="ico" id="exp" aria-label="Export chat"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v17M7 11l5 5 5-5M5 20h14"/></svg></button>
+  <button class="ico" id="exp" aria-label="Export chat"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
  </div>
  <div id="msgs"><div class="wrap" id="wrap"></div></div>
  <button id="dn" hidden aria-label="Scroll to latest"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -259,7 +259,8 @@ dialog{border-radius:24px}
    <div id="pm" hidden>
     <button id="att">📎 Upload image</button>
     <button id="img">🖼 Image generator</button>
-    <button id="vid">🎬 Video generator</button>
+    <button id="kv">🎞 Free video (from image)</button>
+    <button id="vid">🎬 AI video (needs credits)</button>
     <button id="web" data-s="auto">🌐 Web search: Auto</button>
    </div>
    <div id="row">
@@ -270,7 +271,7 @@ dialog{border-radius:24px}
    </div>
   </div>
   <input type="file" id="file" accept="image/*" hidden>
-  <div id="foot">Charchio can make mistakes. Check important info. · v17 Quest-only video</div>
+  <div id="foot">Charchio can make mistakes. Check important info.</div>
  </div>
 </section>
 <div id="toast"></div>
@@ -362,8 +363,8 @@ function row(m,i,last){
   d.dataset.id=m.id;
   d.innerHTML='<div class="av">C</div><div style="flex:1;min-width:0"><div class="bd"></div><div class="acts"></div></div>';
   const bd=d.querySelector('.bd'),ac=d.querySelector('.acts');
-  if(vidCache[m.id]){bd.innerHTML='<video controls playsinline loop style="width:min(100%,420px);border-radius:16px"></video><div class="cap"></div>';bd.querySelector('video').src=vidCache[m.id];bd.querySelector('.cap').textContent=m.c;ac.innerHTML='<button class="ico" data-a="vdl" aria-label="Download"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v17M7 11l5 5 5-5M5 20h14"/></svg></button><button class="ico" data-a="vredo" aria-label="Generate again"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg></button>'}
-  else if(m.pending){bd.innerHTML='<div class="imgbox" style="display:grid;place-items:center;text-align:center;padding:16px;aspect-ratio:16/10"><div>🎬 Generating video…<br><small>This can take 1–3 minutes. Keep this page open.</small></div></div>'}
+  if(vidCache[m.id]){bd.innerHTML='<video controls playsinline loop style="width:min(100%,420px);border-radius:16px"></video><div class="cap"></div>';bd.querySelector('video').src=vidCache[m.id];bd.querySelector('.cap').textContent=m.c;ac.innerHTML='<button class="ico" data-a="vdl" aria-label="Download"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button><button class="ico" data-a="vredo" aria-label="Generate again"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg></button>'}
+  else if(m.pending){bd.innerHTML='<div class="imgbox" style="display:grid;place-items:center;text-align:center;padding:16px;aspect-ratio:16/10"><div>'+(m.kv?'🎞 Making your video…':'🎬 Generating video…')+'<br><small>'+(m.kv?'Keep this page open.':'This can take 1–3 minutes. Keep this page open.')+'</small></div></div>'}
   else{bd.textContent=m.err?'⚠ '+m.err:'This video was not saved after closing the page.';ac.innerHTML='<button class="ico" data-a="vredo" aria-label="Generate again"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg> Try again</button>'}
   if(m.tool)bd.insertAdjacentHTML('afterbegin',tagH(m.tool));
   return d;
@@ -371,7 +372,7 @@ function row(m,i,last){
  if(m.img||m.gone){
   d.dataset.i=i;
   if(m.gone&&!m.img){d.innerHTML='<div class="av">C</div><div class="bd"></div>';d.querySelector('.bd').textContent='This image was removed to save storage space.';return d}
-  d.innerHTML='<div class="av">C</div><div style="flex:1;min-width:0"><div class="bd"><div class="imgbox"><img alt=""></div><div class="cap"></div></div><div class="acts"><button class="ico" data-a="iedit" aria-label="Edit image"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button><button class="ico" data-a="dl" aria-label="Download"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v17M7 11l5 5 5-5M5 20h14"/></svg></button><button class="ico" data-a="redo" aria-label="Another version"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg></button></div></div>';
+  d.innerHTML='<div class="av">C</div><div style="flex:1;min-width:0"><div class="bd"><div class="imgbox"><img alt=""></div><div class="cap"></div></div><div class="acts"><button class="ico" data-a="ianim" aria-label="Free video from this image"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg></button><button class="ico" data-a="iedit" aria-label="Edit image"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button><button class="ico" data-a="dl" aria-label="Download"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button><button class="ico" data-a="redo" aria-label="Another version"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg></button></div></div>';
   if(m.tool)d.querySelector('.bd').insertAdjacentHTML('afterbegin',tagH(m.tool));
   const im=d.querySelector('img');im.alt=m.c;d.querySelector('.cap').textContent=m.c;
   im.onload=()=>{im.parentNode.style.animation='none'};
@@ -654,39 +655,17 @@ let vmods=null,emods=null;
 function modelArr(j){return Array.isArray(j)?j:(j&&(j.data||j.models))||(j&&typeof j==='object'?Object.values(j):[])}
 const mId=x=>typeof x==='string'?x:(x&&(x.id||x.name||x.model));
 async function videoModels(){
- // IMPORTANT: /v1/models is a mixed catalog containing text and image models.
- // Never use it to discover video models. /video/models is the only source.
  if(vmods&&vmods.length)return vmods;
- try{
-  const headers=S.key?{Authorization:'Bearer '+S.key}:{};
-  const r=await fetch('https://gen.pollinations.ai/video/models',{headers,cache:'no-store'});
-  if(!r.ok)throw new Error('Video model catalog returned HTTP '+r.status);
-  const raw=await r.json();
-  const arr=modelArr(raw);
-  const out=[];
-  for(const x of arr){
-   const n=mId(x);
-   if(typeof n!=='string'||!n.trim())continue;
-   // The dedicated /video/models endpoint is authoritative. If metadata is
-   // supplied, still reject entries explicitly categorized as non-video.
-   if(x&&typeof x==='object'){
-    // Quest-only mode: never offer models explicitly marked paid-only.
-    // Pollinations uses paid_only in its model catalog; accept paidOnly too
-    // for compatibility with alternate metadata serializers.
-    if(x.paid_only===true||x.paidOnly===true)continue;
-    const cats=[x.category,x.type,x.modality,x.model_type].filter(Boolean).map(v=>String(v).toLowerCase());
-    const modalities=[...(Array.isArray(x.output_modalities)?x.output_modalities:[]),...(Array.isArray(x.modalities)?x.modalities:[])].map(v=>String(v).toLowerCase());
-    if(cats.length&&!cats.some(v=>v==='video'||v.includes('video')))continue;
-    if(modalities.length&&!modalities.includes('video'))continue;
-   }
-   out.push(n.trim());
-  }
-  vmods=[...new Set(out)];
-  return vmods;
- }catch(e){
-  vmods=[];
-  throw new Error('Could not load Pollinations video models from /video/models. The app will not fall back to text/image models. '+(e&&e.message||''));
+ const q=S.key?'?key='+encodeURIComponent(S.key):'';
+ for(const [u,flt] of [['https://gen.pollinations.ai/video/models',false],['https://gen.pollinations.ai/v1/models',true]]){
+  try{
+   const r=await fetch(u+q);if(!r.ok)continue;
+   const out=[];
+   modelArr(await r.json()).forEach(x=>{const n=mId(x);if(!n||typeof n!=='string')return;if(flt&&!(((x&&x.output_modalities)||[]).includes('video')))return;out.push(n)});
+   if(out.length){vmods=[...new Set(out)];return vmods}
+  }catch(e){}
  }
+ return [];
 }
 async function editModels(){
  if(emods)return emods;
@@ -697,57 +676,107 @@ async function editModels(){
  return [];
 }
 function vidCandidates(list){
- const available=Array.isArray(list)?[...new Set(list.filter(x=>typeof x==='string'&&x.trim()))]:[];
- // A saved selection is usable only when it came from the dedicated video catalog.
- if(S.vmodel&&!available.includes(S.vmodel))S.vmodel='';
- const selected=S.vmodel?[S.vmodel]:[];
- return [...new Set([...selected,...available])].slice(0,4);
+ const base=list.length?list:['seedance','wan','ltx-2','veo','grok-video'];
+ return [...new Set([...(S.vmodel?[S.vmodel]:[]),...base])].slice(0,8);
+}
+
+const vidExt={};
+const FX_RE=/zoom(?:ing)?(?:\s+(?:in|out))?|pan(?:ning)?(?:\s+(?:left|right|up))?|tilt\s+up|pulse|breath(?:ing)?|drift|slow(?:ly)?|fast|\d+\s*(?:s|sec(?:ond)?s?)\b/ig;
+function fxOf(t){const l=t.toLowerCase();return /zoom\s*out/.test(l)?'zoomout':/pan\s*left/.test(l)?'panleft':/pan\s*right/.test(l)?'panright':/pan\s*up|tilt\s*up/.test(l)?'panup':/pulse|breath/.test(l)?'pulse':/zoom/.test(l)?'zoomin':'drift'}
+function durOf(t){const m=t.match(/(\d+)\s*(?:s|sec)/i);return m?Math.min(10,Math.max(3,+m[1])):6}
+const FXN={zoomin:'Zoom in',zoomout:'Zoom out',panleft:'Pan left',panright:'Pan right',panup:'Tilt up',pulse:'Pulse',drift:'Slow drift'};
+async function fetchImg(url,signal,onWait){
+ for(let i=0;i<3;i++){
+  const r=await fetch(url,{signal});
+  if(r.ok){const b=await r.blob();if(!/^image\//.test(b.type))throw new Error('The image service returned something that is not a picture.');return b}
+  if((r.status===402||r.status===429)&&i<2){for(let k=45;k>0;k--){if(signal.aborted){const e=new Error('a');e.name='AbortError';throw e}onWait&&onWait(k);await sleep(1000)}continue}
+  throw new Error('Image service error '+r.status+'. Try again in a minute.');
+ }
+}
+async function renderMotion(blob,fx,dur,onProg,signal){
+ const bmp=await createImageBitmap(blob);
+ let W=bmp.width,H=bmp.height;const k=960/Math.max(W,H);W=Math.max(2,Math.round(W*k/2)*2);H=Math.max(2,Math.round(H*k/2)*2);
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+ const mt=['video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+ if(!mt||!cv.captureStream)throw new Error('This browser cannot record video. Please use Chrome.');
+ const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mt,videoBitsPerSecond:4000000}),ch=[];
+ rec.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
+ const stopped=new Promise(r=>rec.onstop=r);
+ const paint=(sc,tx,ty,a)=>{x.setTransform(1,0,0,1,0,0);x.fillStyle='#000';x.fillRect(0,0,W,H);x.translate(W/2+tx*W,H/2+ty*H);x.scale(sc,sc);x.drawImage(bmp,-W/2,-H/2,W,H);x.setTransform(1,0,0,1,0,0);if(a<1){x.fillStyle='rgba(0,0,0,'+(1-a)+')';x.fillRect(0,0,W,H)}};
+ rec.start(250);const t0=performance.now();
+ try{
+  await new Promise((res,rej)=>{const tick=()=>{
+   if(signal&&signal.aborted){const e=new Error('a');e.name='AbortError';rej(e);return}
+   const t=Math.min(1,(performance.now()-t0)/(dur*1000)),e=t*t*(3-2*t);let sc=1,tx=0,ty=0;
+   if(fx==='zoomout')sc=1.28-.28*e;else if(fx==='panleft'){sc=1.2;tx=.08-.16*e}else if(fx==='panright'){sc=1.2;tx=-.08+.16*e}else if(fx==='panup'){sc=1.2;ty=.08-.16*e}else if(fx==='pulse')sc=1.08+.07*Math.sin(t*Math.PI*4);else if(fx==='zoomin')sc=1+.28*e;else{sc=1.1+.15*e;tx=-.02+.04*e;ty=.015-.03*e}
+   paint(sc,tx,ty,Math.max(0,Math.min(1,t*dur/.5,(1-t)*dur/.5)));
+   onProg&&onProg(t*dur,dur);
+   if(t<1)requestAnimationFrame(tick);else res()};tick()});
+ }finally{await sleep(150);try{rec.stop()}catch(e){}}
+ await stopped;
+ return new Blob(ch,{type:mt.split(';')[0]});
+}
+async function kVideo(text,upFull,forceImg){
+ const fx=fxOf(text),dur=durOf(text);
+ const scene=text.replace(FX_RE,' ').replace(/\b(video|animate|animation|make|this|image|picture|photo|pic|it|the|a|an|please|from|into|with|motion|effect)\b/ig,' ').replace(/[^\p{L}\p{N} ,'-]/gu,' ').replace(/\s+/g,' ').trim();
+ const hasScene=scene.split(' ').filter(Boolean).length>=3;
+ const m={r:'assistant',c:text,vid:1,kv:1,fx,id:uid(),pending:1,tool:'Free video · made on your device'};
+ cur.m.push(m);draw();renderList();busy=true;setBtn();
+ const c=new AbortController();ctrl=c;
+ const prog=s=>{const el=document.querySelector('.row[data-id="'+m.id+'"] .imgbox small');if(el)el.textContent=s};
+ try{
+  let blob=null;
+  if(upFull)blob=await toBlob(upFull);
+  else if(forceImg||!hasScene){
+   const im=forceImg||[...cur.m].reverse().find(x=>x.img);
+   if(!im||!im.img)throw new Error('There is no image yet. Describe a scene (for example "a puppy running in a field, zoom out") or attach a photo.');
+   try{blob=await toBlob(im.img)}catch(e){throw new Error('That image cannot be read by the browser (blocked by its website). Attach the photo again, or describe a new scene.')}
+  }else{
+   prog('Creating the picture first… the free service may make you wait up to a minute');
+   const sd=Math.floor(Math.random()*1e6);
+   blob=await fetchImg(imgUrl(scene,sd),c.signal,k=>prog('Free picture service is busy, retrying in '+k+'s'));
+   let d;try{d=await shrinkData(blob,900,.85)}catch(e){d=null}
+   const i=cur.m.indexOf(m);if(d&&i>-1)cur.m.splice(i,0,{r:'assistant',c:scene,img:d,seed:sd});
+  }
+  prog('Rendering 0 / '+dur+' s');
+  const out=await renderMotion(blob,fx,dur,(t,d)=>prog('Rendering '+t.toFixed(1)+' / '+d+' s'),c.signal);
+  vidCache[m.id]=URL.createObjectURL(out);vidExt[m.id]=/webm/.test(out.type)?'webm':'mp4';
+  m.tool='Free video · made on your device · '+FXN[fx];
+ }catch(e){m.err=(e&&e.name==='AbortError')?'Stopped.':((e&&e.message)||'Could not make the video.')}
+ delete m.pending;busy=false;ctrl=null;cur.u=Date.now();save();if(cur.m.includes(m))draw();renderList();setBtn();
 }
 async function genVideo(p,ff,note){
  const m={r:'assistant',c:p,vid:1,id:uid(),pending:1,ff:ff||null};
  if(ff)m.tool='Animating the image above';else if(note)m.tool=note;
  cur.m.push(m);draw();renderList();busy=true;setBtn();
- const c=new AbortController();ctrl=c;const to=setTimeout(()=>c.abort(),295000);
+ const c=new AbortController();ctrl=c;const to=setTimeout(()=>c.abort(),280000);
  try{
   if(!S.key)throw new Error('Video generation needs a Pollinations key. Add one in Settings.');
-  const headers={Authorization:'Bearer '+S.key};
-  const liveVideoModels=await videoModels();
-  const cands=vidCandidates(liveVideoModels);
-  if(!cands.length)throw new Error('Pollinations returned no video-capable models from /video/models. No text or image model was attempted.');
+  const cands=vidCandidates(await videoModels());
   let okRes=null,used='';const errs=[];
   for(const mo of cands){
-   const common='https://gen.pollinations.ai/video/'+encodeURIComponent(p)+'?model='+encodeURIComponent(mo)+(ff?'&image[0]='+encodeURIComponent(ff):'');
-   // Start with model defaults. Fixed duration/aspect-ratio combinations cause 400s
-   // for models whose allowed durations or aspect ratios differ.
-   const urls=[common,common+'&duration=4',common+'&duration=5'];
-   for(const u of urls){
-    let r;
-    try{r=await fetch(u,{headers,signal:c.signal})}catch(e){if(e.name==='AbortError')throw e;errs.push(mo+' → network error');break}
+   const base='https://gen.pollinations.ai/video/'+encodeURIComponent(p)+'?model='+encodeURIComponent(mo)+'&key='+encodeURIComponent(S.key)+(ff?'&image[0]='+encodeURIComponent(ff):'');
+   let stop=false;
+   for(const u of [base+'&duration=5&aspectRatio='+encodeURIComponent('16:9'),base]){
+    const r=await fetch(u,{signal:c.signal});
     if(r.ok){okRes=r;used=mo;break}
     let d='';try{d=errTxt(await r.text())}catch(e){}
     errs.push(mo+' → '+r.status+(d?' '+d:''));
-    if(r.status===401||r.status===402||r.status===403)break;
+    if(r.status===401){stop=true;break}
     if(r.status!==400&&r.status!==422)break;
    }
-   if(okRes)break;
-   if(errs.some(e=>e.startsWith(mo+' → 401')||e.startsWith(mo+' → 402')||e.startsWith(mo+' → 403')))break;
+   if(okRes||stop)break;
   }
   if(!okRes){
-   const last=errs.slice(-4).join(' | ');
-   if(errs.some(e=>/ → 401/.test(e)))throw new Error('Your Pollinations key was rejected. Check it in Settings. '+last);
-   if(errs.some(e=>/ → 402| → 403/.test(e)))throw new Error('Your key does not have access or sufficient Pollen for the selected video model. '+last);
-   throw new Error('Video generation failed. The selected model may reject the prompt or be temporarily unavailable. '+last);
+   const last=errs.slice(-3).join(' | ');
+   if(errs.some(e=>/ → 401/.test(e)))throw new Error('Your Pollinations key was rejected. Check it in Settings. ('+last+')');
+   if(errs.length&&errs.every(e=>/ → (402|403)/.test(e)))throw new Error('None of the video models are available on your account, they may need purchased Pollen. ('+last+')');
+   throw new Error('No video model worked. '+last);
   }
-  const ct=okRes.headers.get('content-type')||'';let bl;
-  if(/json/i.test(ct)){
-   const j=await okRes.json();
-   const u=j.url||(j.data&&j.data[0]&&j.data[0].url)||(j.video&&j.video.url);
-   const b64=j.b64_json||(j.data&&j.data[0]&&j.data[0].b64_json);
-   if(u){const vr=await fetch(u,{signal:c.signal});if(!vr.ok)throw new Error('Video was generated, but its download failed (HTTP '+vr.status+').');bl=await vr.blob()}
-   else if(b64){const bin=atob(b64),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);bl=new Blob([bytes],{type:'video/mp4'})}
-   else throw new Error('The video service returned JSON without a video URL or video data.');
-  }else bl=await okRes.blob();
-  if(!bl.size||(!/video|octet-stream/i.test(bl.type)&&bl.size<20000))throw new Error('The video service returned an unexpected response ('+(bl.type||'unknown type')+').');
+  let bl;
+  if(/json/.test(okRes.headers.get('content-type')||'')){const j=await okRes.json(),u=j.url||(j.data&&j.data[0]&&j.data[0].url)||(j.video&&j.video.url);if(!u)throw new Error('The video service returned no video link.');bl=await (await fetch(u,{signal:c.signal})).blob()}
+  else bl=await okRes.blob();
+  if(!/video/.test(bl.type)&&bl.size<20000)throw new Error('The video service returned an unexpected response.');
   vidCache[m.id]=URL.createObjectURL(bl.type?bl:new Blob([bl],{type:'video/mp4'}));
   m.tool=(m.tool?m.tool+' · ':'')+'Model: '+used;
  }catch(e){m.err=(e&&e.name==='AbortError')?'Video timed out or was stopped.':((e&&e.message)||'Network problem.')}
@@ -757,11 +786,11 @@ function syncSend(){$('#send').classList.toggle('idle',!busy&&!$('#in').value.tr
 function setBtn(){syncSend();const b=$('#send');b.innerHTML=busy?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';b.setAttribute('aria-label',busy?'Stop':'Send')}
 function setMode(m){
  mode=(mode===m)?null:m;
- $('#img').className=mode==='image'?'on':'';$('#vid').className=mode==='video'?'on':'';
- $('#img').textContent='🖼 Image generator'+(mode==='image'?'  ✓':'');$('#vid').textContent='🎬 Video generator'+(mode==='video'?'  ✓':'');
+ $('#img').className=mode==='image'?'on':'';$('#vid').className=mode==='video'?'on':'';$('#kv').className=mode==='kvideo'?'on':'';
+ $('#img').textContent='🖼 Image generator'+(mode==='image'?'  ✓':'');$('#vid').textContent='🎬 AI video (needs credits)'+(mode==='video'?'  ✓':'');$('#kv').textContent='🎞 Free video (from image)'+(mode==='kvideo'?'  ✓':'');
  $('#mode').hidden=!mode;
- $('#mtxt').textContent=mode==='image'?'🖼 Image generator is on. Type a description, then press Send.':mode==='video'?'🎬 Video generator is on. Type a description, then press Send.':mode==='edit'?'✏️ Edit mode: describe how to change the image, then press Send.':'';
- $('#in').placeholder=mode==='image'?'Describe the image to create':mode==='video'?'Describe the video to create':mode==='edit'?'e.g. make it green, add snow':'Message Charchio';
+ $('#mtxt').textContent=mode==='image'?'🖼 Image generator is on. Type a description, then press Send.':mode==='video'?'🎬 Video generator is on. Type a description, then press Send.':mode==='edit'?'✏️ Edit mode: describe how to change the image, then press Send.':mode==='kvideo'?'🎞 Free video: describe a scene, or attach a photo. Add motion like "zoom out" or "pan left", then press Send.':'';
+ $('#in').placeholder=mode==='image'?'Describe the image to create':mode==='video'?'Describe the video to create':mode==='edit'?'e.g. make it green, add snow':mode==='kvideo'?'e.g. a puppy in a field, zoom out':'Message Charchio';
  if(mode)$('#in').focus();
 }
 function startEdit(i){
@@ -789,18 +818,21 @@ function saveEdit(i,t){
 }
 function send(){
  if(busy){ctrl&&ctrl.abort();return}
- const t=$('#in').value.trim();if(mode&&!t)return toast('Type a description first');if(!t&&!pend)return;
+ const t=$('#in').value.trim();if(mode&&!t&&!(mode==='kvideo'&&pend))return toast('Type a description first');if(!t&&!pend)return;
  $('#in').value='';$('#in').style.height='auto';syncSend();
  const lastM=cur.m[cur.m.length-1],afterImg=!!(lastM&&lastM.img),up=pend;
  const editish=EDIT_RE.test(t)&&t.split(/\s+/).length<=30&&!/\?\s*$/.test(t)&&!/^(what|who|why|how|when|where|which|is|are|can you tell)\b/i.test(t)&&!/\b(list|code|essay|email|poem|story|explain|write|plan|recipe|table|summary|summarize|translate)\b/i.test(t);
  let vm=t.match(/^\/(video|vid)\s+(.+)/i),im=t.match(/^\/(image|draw|img)\s+(.+)/i);
- const wantEdit=!vm&&!im&&(mode==='edit'||(up&&(mode==='image'||editish))||(!up&&afterImg&&editish&&mode!=='video'));
+ const wantEdit=!vm&&!im&&mode!=='kvideo'&&(mode==='edit'||(up&&(mode==='image'||editish))||(!up&&afterImg&&editish&&mode!=='video'));
  if(mode==='image'&&!vm&&!im&&!wantEdit)im=[0,'image',t];
  if(mode==='video'&&!vm&&!im)vm=[0,'video',t];
  const um={r:'user',c:t||'Describe this image.'};
  if(up&&!vm&&!im){um.id=uid();um.th=up.th;imgCache[um.id]=up.full}
  pend=null;$('#prev').hidden=true;
  cur.m.push(um);fresh=cur.m.length-1;
+ if(mode==='kvideo'&&!vm&&!im){
+  if(cur.t==='New chat'){cur.t=(um.c||'Free video').slice(0,42);$('#ttl').textContent=cur.t}
+  kVideo(t||'animate',up?up.full:null);return}
  if(wantEdit){
   if(cur.t==='New chat'){cur.t=um.c.slice(0,42);$('#ttl').textContent=cur.t}
   let base=null;
@@ -830,9 +862,11 @@ $('#wrap').addEventListener('click',e=>{
  if(b.dataset.a==='uedit'){startEdit(+b.closest('.row').dataset.i);return}
  const last=cur.m[cur.m.length-1];
  if(b.dataset.a==='vdl'||b.dataset.a==='vredo'){const id=b.closest('.row').dataset.id,vm=cur.m.find(x=>x.id===id);if(!vm)return;
-  if(b.dataset.a==='vdl'){const a=document.createElement('a');a.href=vidCache[id];a.download='charchio-video.mp4';a.click()}
+  if(b.dataset.a==='vdl'){const a=document.createElement('a');a.href=vidCache[id];a.download='charchio-video.'+(vidExt[id]||'mp4');a.click()}
+  else if(vm.kv){const ix=cur.m.indexOf(vm),pi=cur.m.slice(0,ix).reverse().find(x=>x.img);cur.m=cur.m.filter(x=>x!==vm);kVideo(vm.c,null,pi||null)}
   else{cur.m=cur.m.filter(x=>x!==vm);genVideo(vm.c,vm.ff,vm.tool&&!vm.ff?vm.tool:null)}
   return}
+ if(b.dataset.a==='ianim'){const im=cur.m[+b.closest('.row').dataset.i];if(im&&im.img)kVideo('animate',null,im);return}
  if(b.dataset.a==='iedit'||b.dataset.a==='dl'||b.dataset.a==='redo'){
   const ix=+b.closest('.row').dataset.i,im=cur.m[ix];if(!im||!im.img)return;
   if(b.dataset.a==='iedit'){if(mode!=='edit')setMode('edit');editTarget=ix;return}
@@ -850,6 +884,7 @@ $('#plus').onclick=e=>{e.stopPropagation();$('#pm').hidden=!$('#pm').hidden};
 document.addEventListener('click',()=>{$('#pm').hidden=true});
 $('#att').onclick=()=>$('#file').click();
 $('#vid').onclick=()=>setMode('video');
+$('#kv').onclick=()=>setMode('kvideo');
 $('#mclr').onclick=()=>setMode(mode);
 $('#pclr').onclick=()=>{pend=null;$('#prev').hidden=true;syncSend()};
 $('#file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!/^image\//.test(f.type))return toast('Please choose an image');
@@ -881,7 +916,7 @@ $('#mic').onclick=()=>{
 $('#set').onclick=()=>{$('#sKey').value=S.key;$('#sModel').value=S.model;$('#sInstr').value=S.instr;$('#sTheme').value=S.theme;$('#sVm').value=S.vmodel;videoModels().then(l=>{$('#vms').innerHTML=l.map(n=>'<option value="'+esc(n)+'">').join('')});$('#sWeb').value=S.web;$('#dlg').showModal();$('#side').classList.remove('open')};
 $('#sTest').onclick=async()=>{const o=$('#sOut');o.textContent='Checking…';vmods=null;try{const l=await videoModels();o.textContent=l.length?'Video models available: '+l.join(', '):(S.key?'Could not load the model list. Check your key and internet connection.':'Add your Pollinations key first, then check again.');$('#vms').innerHTML=l.map(n=>'<option value="'+esc(n)+'">').join('')}catch(e){o.textContent='Could not load the model list.'}};
 $('#sClose').onclick=()=>$('#dlg').close();
-$('#sSave').onclick=()=>{S.key=$('#sKey').value.trim();vmods=null;S.model=$('#sModel').value.trim()||'openai';S.instr=$('#sInstr').value.trim();S.theme=$('#sTheme').value;S.vmodel=$('#sVm').value.trim();S.web=$('#sWeb').value;webBtn();save();theme();$('#dlg').close();toast('Saved')};
+$('#sSave').onclick=()=>{S.key=$('#sKey').value.trim();S.model=$('#sModel').value.trim()||'openai';S.instr=$('#sInstr').value.trim();S.theme=$('#sTheme').value;S.vmodel=$('#sVm').value.trim();S.web=$('#sWeb').value;webBtn();save();theme();$('#dlg').close();toast('Saved')};
 $('#sClear').onclick=()=>{if(confirm('Delete ALL chats?')){chats=[];save();$('#dlg').close();newChat()}};
 
 ['aurora','ocean','emerald','sunset','rose','gold','violet'].forEach(k=>{const b=document.createElement('button');b.dataset.k=k;b.style.background=ACC[k];b.setAttribute('aria-label',k);b.onclick=()=>{S.accent=k;save();accent()};$('#sw').appendChild(b)});
