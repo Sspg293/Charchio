@@ -365,7 +365,7 @@ function row(m,i,last){
   const bd=d.querySelector('.bd'),ac=d.querySelector('.acts');
   if(vidCache[m.id]){bd.innerHTML='<video controls playsinline loop style="width:min(100%,420px);border-radius:16px"></video><div class="cap"></div>';bd.querySelector('video').src=vidCache[m.id];bd.querySelector('.cap').textContent=m.c;ac.innerHTML='<button class="ico" data-a="vdl" aria-label="Download"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button><button class="ico" data-a="vredo" aria-label="Generate again"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg></button>'}
   else if(m.pending){bd.innerHTML='<div class="imgbox" style="display:grid;place-items:center;text-align:center;padding:16px;aspect-ratio:16/10"><div>'+(m.kv?'🎞 Making your video…':'🎬 Generating video…')+'<br><small>'+(m.kv?'Keep this page open.':'This can take 1–3 minutes. Keep this page open.')+'</small></div></div>'}
-  else{bd.textContent=m.err?'⚠ '+m.err:'This video was not saved after closing the page.';ac.innerHTML='<button class="ico" data-a="vredo" aria-label="Generate again"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg> Try again</button>'}
+  else{bd.textContent=m.err?'⚠ '+m.err:'This video was not saved after closing the page.';ac.innerHTML=(m.kv?'':'<button class="ico" data-a="vfree" style="width:auto;padding:0 12px">🎞 Make a free video instead</button>')+'<button class="ico" data-a="vredo" aria-label="Generate again"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg> Try again</button>'}
   if(m.tool)bd.insertAdjacentHTML('afterbegin',tagH(m.tool));
   return d;
  }
@@ -651,20 +651,21 @@ async function editImage(instr,src,seed,dataUrl,prev){
  clearTimeout(to);busy=false;ctrl=null;cur.u=Date.now();save();draw();renderList();setBtn();
 }
 const errTxt=t=>{try{const j=JSON.parse(t),e=j.error;return String((e&&(e.message||e))||j.message||t).slice(0,160)}catch(x){return String(t).slice(0,160)}};
-let vmods=null,emods=null;
+let vmods=null,emods=null,vmState='';
 function modelArr(j){return Array.isArray(j)?j:(j&&(j.data||j.models))||(j&&typeof j==='object'?Object.values(j):[])}
 const mId=x=>typeof x==='string'?x:(x&&(x.id||x.name||x.model));
 async function videoModels(){
  if(vmods&&vmods.length)return vmods;
- const q=S.key?'?key='+encodeURIComponent(S.key):'';
+ const q=S.key?'?key='+encodeURIComponent(S.key):'';let anyOk=false;
  for(const [u,flt] of [['https://gen.pollinations.ai/video/models',false],['https://gen.pollinations.ai/v1/models',true]]){
   try{
-   const r=await fetch(u+q);if(!r.ok)continue;
+   const r=await fetch(u+q);if(!r.ok)continue;anyOk=true;
    const out=[];
    modelArr(await r.json()).forEach(x=>{const n=mId(x);if(!n||typeof n!=='string')return;if(flt&&!(((x&&x.output_modalities)||[]).includes('video')))return;out.push(n)});
-   if(out.length){vmods=[...new Set(out)];return vmods}
+   if(out.length){vmods=[...new Set(out)];vmState='ok';return vmods}
   }catch(e){}
  }
+ vmState=anyOk?'empty':'failed';
  return [];
 }
 async function editModels(){
@@ -752,7 +753,9 @@ async function genVideo(p,ff,note){
  const c=new AbortController();ctrl=c;const to=setTimeout(()=>c.abort(),280000);
  try{
   if(!S.key)throw new Error('Video generation needs a Pollinations key. Add one in Settings.');
-  const cands=vidCandidates(await videoModels());
+  const list=await videoModels();
+  if(!list.length&&vmState==='empty'&&!S.vmodel)throw new Error('Pollinations returned no video models for your key, so AI video is not available on your account right now. Use the free video maker instead.');
+  const cands=vidCandidates(list);
   let okRes=null,used='';const errs=[];
   for(const mo of cands){
    const base='https://gen.pollinations.ai/video/'+encodeURIComponent(p)+'?model='+encodeURIComponent(mo)+'&key='+encodeURIComponent(S.key)+(ff?'&image[0]='+encodeURIComponent(ff):'');
@@ -861,6 +864,7 @@ $('#wrap').addEventListener('click',e=>{
  if(busy){if(b.dataset.a==='uedit')toast('Wait for the reply to finish, or press stop');return}
  if(b.dataset.a==='uedit'){startEdit(+b.closest('.row').dataset.i);return}
  const last=cur.m[cur.m.length-1];
+ if(b.dataset.a==='vfree'){const id=b.closest('.row').dataset.id,vm=cur.m.find(x=>x.id===id);if(!vm)return;const ix=cur.m.indexOf(vm),pi=vm.ff?cur.m.slice(0,ix).reverse().find(x=>x.img):null;cur.m=cur.m.filter(x=>x!==vm);kVideo(vm.c,null,pi||null);return}
  if(b.dataset.a==='vdl'||b.dataset.a==='vredo'){const id=b.closest('.row').dataset.id,vm=cur.m.find(x=>x.id===id);if(!vm)return;
   if(b.dataset.a==='vdl'){const a=document.createElement('a');a.href=vidCache[id];a.download='charchio-video.'+(vidExt[id]||'mp4');a.click()}
   else if(vm.kv){const ix=cur.m.indexOf(vm),pi=cur.m.slice(0,ix).reverse().find(x=>x.img);cur.m=cur.m.filter(x=>x!==vm);kVideo(vm.c,null,pi||null)}
@@ -914,7 +918,7 @@ $('#mic').onclick=()=>{
  r.onerror=()=>toast('Mic unavailable');r.start();toast('Listening…');
 };
 $('#set').onclick=()=>{$('#sKey').value=S.key;$('#sModel').value=S.model;$('#sInstr').value=S.instr;$('#sTheme').value=S.theme;$('#sVm').value=S.vmodel;videoModels().then(l=>{$('#vms').innerHTML=l.map(n=>'<option value="'+esc(n)+'">').join('')});$('#sWeb').value=S.web;$('#dlg').showModal();$('#side').classList.remove('open')};
-$('#sTest').onclick=async()=>{const o=$('#sOut');o.textContent='Checking…';vmods=null;try{const l=await videoModels();o.textContent=l.length?'Video models available: '+l.join(', '):(S.key?'Could not load the model list. Check your key and internet connection.':'Add your Pollinations key first, then check again.');$('#vms').innerHTML=l.map(n=>'<option value="'+esc(n)+'">').join('')}catch(e){o.textContent='Could not load the model list.'}};
+$('#sTest').onclick=async()=>{const o=$('#sOut');o.textContent='Checking…';vmods=null;try{const l=await videoModels();o.textContent=l.length?'Video models available: '+l.join(', '):(vmState==='empty'?'Pollinations returned no video models for your key. AI video is not available on your account right now. Use the free video maker.':(S.key?'Could not load the model list. Check your key and internet connection.':'Add your Pollinations key first, then check again.'));$('#vms').innerHTML=l.map(n=>'<option value="'+esc(n)+'">').join('')}catch(e){o.textContent='Could not load the model list.'}};
 $('#sClose').onclick=()=>$('#dlg').close();
 $('#sSave').onclick=()=>{S.key=$('#sKey').value.trim();S.model=$('#sModel').value.trim()||'openai';S.instr=$('#sInstr').value.trim();S.theme=$('#sTheme').value;S.vmodel=$('#sVm').value.trim();S.web=$('#sWeb').value;webBtn();save();theme();$('#dlg').close();toast('Saved')};
 $('#sClear').onclick=()=>{if(confirm('Delete ALL chats?')){chats=[];save();$('#dlg').close();newChat()}};
