@@ -260,8 +260,7 @@ dialog{border-radius:24px}
     <button id="att">📎 Upload image</button>
     <button id="img">🖼 Image generator</button>
     <button id="kv">🎞 Free video (from image)</button>
-    <button id="pv">✨ AI video via Puter (free account)</button>
-    <button id="vid">🎬 AI video (needs credits)</button>
+    <button id="vid">🎬 AI video</button>
     <button id="web" data-s="auto">🌐 Web search: Auto</button>
    </div>
    <div id="row">
@@ -292,6 +291,8 @@ dialog{border-radius:24px}
  <datalist id="vms"></datalist>
  <label>Color theme</label>
  <div class="sw" id="sw"></div>
+ <label>AI video engine</label>
+ <select id="sEng"><option value="auto">Automatic: Pollinations if available, otherwise Puter</option><option value="pollinations">Pollinations only</option><option value="puter">Puter only (free Puter account)</option></select>
  <label>Puter video model (leave empty for Puter's default)</label>
  <input id="sPm" list="pms" placeholder="default">
  <datalist id="pms"><option value="sora-2"><option value="sora-2-pro"></datalist>
@@ -306,7 +307,7 @@ dialog{border-radius:24px}
 
 <script>
 const $=s=>document.querySelector(s);
-let S={key:'',model:'openai',instr:'',theme:'auto',accent:'aurora',web:'auto',vmodel:'',pmodel:''},chats=[],cur=null,busy=false,ctrl=null;
+let S={key:'',model:'openai',instr:'',theme:'auto',accent:'aurora',web:'auto',vmodel:'',pmodel:'',veng:'auto'},chats=[],cur=null,busy=false,ctrl=null;
 try{Object.assign(S,JSON.parse(localStorage.getItem('ch.s')||'{}'));if((S.av||0)<3){S.accent='aurora'}if((S.av||0)<4&&S.vmodel==='seedance')S.vmodel='';S.av=4;chats=JSON.parse(localStorage.getItem('ch.c')||'[]')}catch(e){}
 const save=()=>{try{localStorage.setItem('ch.s',JSON.stringify(S))}catch(e){}
  for(let t=0;t<3;t++){try{localStorage.setItem('ch.c',JSON.stringify(chats));return}catch(e){
@@ -781,6 +782,15 @@ async function genPuterVideo(p){
  }
  delete m.pending;busy=false;ctrl=null;cur.u=Date.now();save();if(cur.m.includes(m))draw();setBtn();
 }
+async function aiVideo(p,ff,note){
+ const eng=S.veng||'auto';
+ if(eng==='puter')return genPuterVideo(p);
+ if(eng==='pollinations')return genVideo(p,ff,note);
+ if(!S.key)return genPuterVideo(p);
+ if(vmState==='empty'&&!S.vmodel&&!(vmods&&vmods.length))return genPuterVideo(p);
+ if(!(vmods&&vmods.length)&&!S.vmodel){await videoModels().catch(()=>[]);if(vmState==='empty')return genPuterVideo(p)}
+ return genVideo(p,ff,note);
+}
 async function genVideo(p,ff,note){
  const m={r:'assistant',c:p,vid:1,id:uid(),pending:1,ff:ff||null};
  if(ff)m.tool='Animating the image above';else if(note)m.tool=note;
@@ -824,12 +834,12 @@ function syncSend(){$('#send').classList.toggle('idle',!busy&&!$('#in').value.tr
 function setBtn(){syncSend();const b=$('#send');b.innerHTML=busy?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';b.setAttribute('aria-label',busy?'Stop':'Send')}
 function setMode(m){
  mode=(mode===m)?null:m;
- $('#img').className=mode==='image'?'on':'';$('#vid').className=mode==='video'?'on':'';$('#kv').className=mode==='kvideo'?'on':'';$('#pv').className=mode==='pvideo'?'on':'';
- $('#img').textContent='🖼 Image generator'+(mode==='image'?'  ✓':'');$('#vid').textContent='🎬 AI video (needs credits)'+(mode==='video'?'  ✓':'');$('#kv').textContent='🎞 Free video (from image)'+(mode==='kvideo'?'  ✓':'');$('#pv').textContent='✨ AI video via Puter (free account)'+(mode==='pvideo'?'  ✓':'');
+ $('#img').className=mode==='image'?'on':'';$('#vid').className=mode==='video'?'on':'';$('#kv').className=mode==='kvideo'?'on':'';
+ $('#img').textContent='🖼 Image generator'+(mode==='image'?'  ✓':'');$('#vid').textContent='🎬 AI video'+(mode==='video'?'  ✓':'');$('#kv').textContent='🎞 Free video (from image)'+(mode==='kvideo'?'  ✓':'');
  $('#mode').hidden=!mode;
- $('#mtxt').textContent=mode==='image'?'🖼 Image generator is on. Type a description, then press Send.':mode==='video'?'🎬 Video generator is on. Type a description, then press Send.':mode==='edit'?'✏️ Edit mode: describe how to change the image, then press Send.':mode==='pvideo'?'✨ Puter AI video is on. Describe the video, then press Send. A free Puter account is needed and it can take a few minutes.':mode==='kvideo'?'🎞 Free video: describe a scene, or attach a photo. Add motion like "zoom out" or "pan left", then press Send.':'';
+ $('#mtxt').textContent=mode==='image'?'🖼 Image generator is on. Type a description, then press Send.':mode==='video'?'🎬 AI video is on. Describe the video, then press Send. It can take a few minutes.':mode==='edit'?'✏️ Edit mode: describe how to change the image, then press Send.':mode==='pvideo'?'✨ Puter AI video is on. Describe the video, then press Send. A free Puter account is needed and it can take a few minutes.':mode==='kvideo'?'🎞 Free video: describe a scene, or attach a photo. Add motion like "zoom out" or "pan left", then press Send.':'';
  $('#in').placeholder=mode==='image'?'Describe the image to create':mode==='video'?'Describe the video to create':mode==='edit'?'e.g. make it green, add snow':mode==='pvideo'?'Describe the video to create':mode==='kvideo'?'e.g. a puppy in a field, zoom out':'Message Charchio';
- if(mode==='pvideo')loadPuter().catch(()=>{});
+ if(mode==='video'){loadPuter().catch(()=>{});if(S.key&&!vmods)videoModels().catch(()=>{})}
  if(mode)$('#in').focus();
 }
 function startEdit(i){
@@ -887,9 +897,9 @@ function send(){
   if(src){if(cur.t==='New chat'){cur.t=um.c.slice(0,42);$('#ttl').textContent=cur.t}editImage('Create one vivid image that shows what this text describes',src.c,undefined,null);return}
  }
  if(vm){if(cur.t==='New chat'){cur.t=vm[2].slice(0,42);$('#ttl').textContent=cur.t}const pf=afterImg&&lastM.img?lastM.img:null,ref=/\b(above|this|that|same|it|its|image|picture|photo|pic)\b/i.test(vm[2]);
-  if(pf&&ref&&/^https?:/.test(pf))genVideo(vm[2],pf);
-  else if(pf&&ref)genVideo(vm[2],null,'Made from your text only: that image is stored on your device, so it cannot be the first frame.');
-  else genVideo(vm[2]);
+  if(pf&&ref&&/^https?:/.test(pf))aiVideo(vm[2],pf);
+  else if(pf&&ref)aiVideo(vm[2],null,'Made from your text only: that image is stored on your device, so it cannot be the first frame.');
+  else aiVideo(vm[2]);
   return}
  if(im){if(cur.t==='New chat'){cur.t=im[2].slice(0,42);$('#ttl').textContent=cur.t}genImage(im[2]);return}
  if(cur.t==='New chat'){cur.t=um.c.slice(0,42);$('#ttl').textContent=cur.t}
@@ -909,7 +919,7 @@ $('#wrap').addEventListener('click',e=>{
   if(b.dataset.a==='vdl'){const a=document.createElement('a');a.href=vidCache[id];a.download='charchio-video.'+(vidExt[id]||'mp4');a.click()}
   else if(vm.pv){cur.m=cur.m.filter(x=>x!==vm);genPuterVideo(vm.c)}
   else if(vm.kv){const ix=cur.m.indexOf(vm),pi=cur.m.slice(0,ix).reverse().find(x=>x.img);cur.m=cur.m.filter(x=>x!==vm);kVideo(vm.c,null,pi||null)}
-  else{cur.m=cur.m.filter(x=>x!==vm);genVideo(vm.c,vm.ff,vm.tool&&!vm.ff?vm.tool:null)}
+  else{cur.m=cur.m.filter(x=>x!==vm);aiVideo(vm.c,vm.ff,vm.tool&&!vm.ff?vm.tool:null)}
   return}
  if(b.dataset.a==='ianim'){const im=cur.m[+b.closest('.row').dataset.i];if(im&&im.img)kVideo('animate',null,im);return}
  if(b.dataset.a==='iedit'||b.dataset.a==='dl'||b.dataset.a==='redo'){
@@ -930,7 +940,6 @@ document.addEventListener('click',()=>{$('#pm').hidden=true});
 $('#att').onclick=()=>$('#file').click();
 $('#vid').onclick=()=>setMode('video');
 $('#kv').onclick=()=>setMode('kvideo');
-$('#pv').onclick=()=>setMode('pvideo');
 $('#mclr').onclick=()=>setMode(mode);
 $('#pclr').onclick=()=>{pend=null;$('#prev').hidden=true;syncSend()};
 $('#file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!/^image\//.test(f.type))return toast('Please choose an image');
@@ -959,10 +968,10 @@ $('#mic').onclick=()=>{
  const r=new R();r.lang=navigator.language||'en-US';r.onresult=e=>{$('#in').value+=($('#in').value?' ':'')+e.results[0][0].transcript;$('#in').dispatchEvent(new Event('input'))};
  r.onerror=()=>toast('Mic unavailable');r.start();toast('Listening…');
 };
-$('#set').onclick=()=>{$('#sKey').value=S.key;$('#sModel').value=S.model;$('#sInstr').value=S.instr;$('#sTheme').value=S.theme;$('#sVm').value=S.vmodel;$('#sPm').value=S.pmodel||'';videoModels().then(l=>{$('#vms').innerHTML=l.map(n=>'<option value="'+esc(n)+'">').join('')});$('#sWeb').value=S.web;$('#dlg').showModal();$('#side').classList.remove('open')};
+$('#set').onclick=()=>{$('#sKey').value=S.key;$('#sModel').value=S.model;$('#sInstr').value=S.instr;$('#sTheme').value=S.theme;$('#sVm').value=S.vmodel;$('#sPm').value=S.pmodel||'';$('#sEng').value=S.veng||'auto';videoModels().then(l=>{$('#vms').innerHTML=l.map(n=>'<option value="'+esc(n)+'">').join('')});$('#sWeb').value=S.web;$('#dlg').showModal();$('#side').classList.remove('open')};
 $('#sTest').onclick=async()=>{const o=$('#sOut');o.textContent='Checking…';vmods=null;try{const l=await videoModels();o.textContent=l.length?'Video models available: '+l.join(', '):(vmState==='empty'?'Pollinations returned no video models for your key. AI video is not available on your account right now. Use the free video maker.':(S.key?'Could not load the model list. Check your key and internet connection.':'Add your Pollinations key first, then check again.'));$('#vms').innerHTML=l.map(n=>'<option value="'+esc(n)+'">').join('')}catch(e){o.textContent='Could not load the model list.'}};
 $('#sClose').onclick=()=>$('#dlg').close();
-$('#sSave').onclick=()=>{S.key=$('#sKey').value.trim();S.model=$('#sModel').value.trim()||'openai';S.instr=$('#sInstr').value.trim();S.theme=$('#sTheme').value;S.vmodel=$('#sVm').value.trim();S.pmodel=$('#sPm').value.trim();S.web=$('#sWeb').value;webBtn();save();theme();$('#dlg').close();toast('Saved')};
+$('#sSave').onclick=()=>{S.key=$('#sKey').value.trim();S.model=$('#sModel').value.trim()||'openai';S.instr=$('#sInstr').value.trim();S.theme=$('#sTheme').value;S.vmodel=$('#sVm').value.trim();S.pmodel=$('#sPm').value.trim();S.veng=$('#sEng').value;S.web=$('#sWeb').value;webBtn();save();theme();$('#dlg').close();toast('Saved')};
 $('#sClear').onclick=()=>{if(confirm('Delete ALL chats?')){chats=[];save();$('#dlg').close();newChat()}};
 
 ['aurora','ocean','emerald','sunset','rose','gold','violet'].forEach(k=>{const b=document.createElement('button');b.dataset.k=k;b.style.background=ACC[k];b.setAttribute('aria-label',k);b.onclick=()=>{S.accent=k;save();accent()};$('#sw').appendChild(b)});
